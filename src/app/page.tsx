@@ -1,10 +1,10 @@
-export default function Home() {
+import { Shell } from "@/components/Shell";
+import { HomeView } from "@/components/home/HomeView";
+
+export default function Page() {
   return (
-    <main className="flex min-h-screen items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold">明线</h1>
-        <p className="mt-2 text-sm text-muted">看得见的 AI 团队。页面正在搭建。</p>
-      </div>
-    </main>
+    <Shell>
+      <HomeView />
+    </Shell>
   );
 }

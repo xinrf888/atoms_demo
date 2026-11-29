@@ -193,7 +193,10 @@ export class RunManager {
       this.gates.set(runId, entry);
       const ms = this.opts.autoContinueMs ?? 20_000;
       const auto = this.autoByRun.get(runId) ?? true;
-      this.emit(runId, { type: "gate.opened", runId, revision, autoContinueAt: auto ? Date.now() + ms : null });
+      const autoContinueAt = auto ? Date.now() + ms : null;
+      // 截止时间也存进运行里：页面刷新后还能显示倒计时
+      this.repo.updateRun(runId, { gateDeadline: autoContinueAt });
+      this.emit(runId, { type: "gate.opened", runId, revision, autoContinueAt });
       if (auto) entry.timer = setTimeout(() => this.resolveGate(runId, { action: "confirm" }), ms);
     });
   }
@@ -203,6 +206,7 @@ export class RunManager {
     if (!entry) throw new HttpError(409, "CONFLICT", "现在没有等你确认的需求。");
     if (entry.timer) clearTimeout(entry.timer);
     this.gates.delete(runId);
+    this.repo.updateRun(runId, { gateDeadline: null });
     entry.resolve(decision);
   }
 

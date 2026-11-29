@@ -23,7 +23,8 @@ export function migrate(db: DatabaseSync): void {
       stages TEXT NOT NULL DEFAULT '[]',
       error TEXT,
       created_at INTEGER NOT NULL,
-      finished_at INTEGER
+      finished_at INTEGER,
+      gate_deadline INTEGER
     );
     CREATE INDEX IF NOT EXISTS runs_project ON runs (project_id, created_at);
 
@@ -76,4 +77,10 @@ export function migrate(db: DatabaseSync): void {
       PRIMARY KEY (ip_hash, day)
     );
   `);
+  // 早期版本建过的表没有这一列：补上。已经有的话会报"重复的列"，忽略即可。
+  try {
+    db.exec("ALTER TABLE runs ADD COLUMN gate_deadline INTEGER");
+  } catch {
+    // 列已经存在
+  }
 }

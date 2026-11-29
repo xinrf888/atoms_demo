@@ -197,6 +197,8 @@ export interface Run {
   error: StageError | null;
   createdAt: number;
   finishedAt: number | null;
+  /** 关卡自动继续的截止时间；关闭自动继续或不在关卡上时为空 */
+  gateDeadline?: number | null;
 }
 
 export interface Version {

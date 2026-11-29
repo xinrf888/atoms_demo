@@ -105,6 +105,7 @@ function mapRun(r: Row): Run {
     error: parse(r.error, null),
     createdAt: r.created_at,
     finishedAt: r.finished_at,
+    gateDeadline: r.gate_deadline ?? null,
   };
 }
 
@@ -296,7 +297,7 @@ export function createRepo(db: DatabaseSync): Repo {
     createRun(r) {
       assertWritable(r.projectId);
       run(
-        "INSERT INTO runs (id, project_id, entry, status, fix_count, stages, error, created_at, finished_at) VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO runs (id, project_id, entry, status, fix_count, stages, error, created_at, finished_at, gate_deadline) VALUES (?,?,?,?,?,?,?,?,?,?)",
         r.id,
         r.projectId,
         JSON.stringify(r.entry),
@@ -306,6 +307,7 @@ export function createRepo(db: DatabaseSync): Repo {
         r.error ? JSON.stringify(r.error) : null,
         r.createdAt,
         r.finishedAt,
+        r.gateDeadline ?? null,
       );
     },
 
@@ -314,12 +316,13 @@ export function createRepo(db: DatabaseSync): Repo {
       if (!cur) throw new Error(`运行不存在：${id}`);
       const next = { ...cur, ...patch };
       run(
-        "UPDATE runs SET status = ?, fix_count = ?, stages = ?, error = ?, finished_at = ? WHERE id = ?",
+        "UPDATE runs SET status = ?, fix_count = ?, stages = ?, error = ?, finished_at = ?, gate_deadline = ? WHERE id = ?",
         next.status,
         next.fixCount,
         JSON.stringify(next.stages),
         next.error ? JSON.stringify(next.error) : null,
         next.finishedAt,
+        next.gateDeadline ?? null,
         id,
       );
     },

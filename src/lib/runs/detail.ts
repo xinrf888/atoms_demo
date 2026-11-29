@@ -1,5 +1,6 @@
 import type { Repo } from "@/lib/db/repo";
 import { buildPreviewDocument } from "@/lib/artifacts/document";
+import { sourceDocument } from "@/lib/artifacts/html";
 import { fail } from "@/lib/server/http";
 import type { AppSource, Artifact, ArtifactKind, Decision, Project, Run, Version } from "@/lib/types";
 
@@ -10,6 +11,8 @@ export interface ProjectDetail {
   /** 代码被作废、还没重跑出来时，预览里显示的是上一版 */
   appStale: boolean;
   previewDocument: string | null;
+  /** 给人看的代码：干净的完整 HTML，代码页签的编辑器用它 */
+  codeHtml: string | null;
   run: Run | null;
   versions: Version[];
   decisions: Decision[];
@@ -28,6 +31,7 @@ export function projectDetail(repo: Repo, id: string): ProjectDetail {
     current,
     appStale: !currentApp && !!shownApp,
     previewDocument: shownApp ? buildPreviewDocument(shownApp.content as AppSource, project.appData) : null,
+    codeHtml: shownApp ? sourceDocument(shownApp.content as AppSource) : null,
     run: repo.activeRun(id) ?? repo.latestRun(id),
     versions: repo.listVersions(id),
     decisions: repo.listDecisions(id),
