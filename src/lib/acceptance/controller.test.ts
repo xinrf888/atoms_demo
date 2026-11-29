@@ -112,6 +112,9 @@ describe("SandboxController.load", () => {
     await p1;
     const p2 = c.load(DOC);
     expect(f.iframeRaw.removeAttribute).toHaveBeenCalledWith("srcdoc");
+    // 同一个任务里摘了又设回，浏览器不会重新加载，所以到下一个任务才装回
+    expect(f.iframeRaw.srcdoc).toBe("");
+    await new Promise((r) => setTimeout(r, 5));
     expect(f.iframeRaw.srcdoc).toBe(DOC);
     emit(f.frameWin, { source: "openline", type: "rt.ready" });
     await expect(p2).resolves.toBeUndefined();
@@ -366,5 +369,34 @@ describe("AppSandbox", () => {
     });
     expect(ref.current).toBeNull();
     expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe("load 对同一份文档的重载", () => {
+  it("先摘掉 srcdoc，到下一个任务再装回去（同一个任务里摘了又设回，浏览器不会重新加载）", async () => {
+    const doc = "<!doctype html><html><body><p>x</p></body></html>";
+    const iframe = document.createElement("iframe");
+    iframe.srcdoc = doc;
+    const c = new SandboxController(iframe, { onStorage: vi.fn(), onError: vi.fn() });
+    const p = c.load(doc);
+    expect(iframe.getAttribute("srcdoc")).toBeNull();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(iframe.getAttribute("srcdoc")).toBe(doc);
+    c.destroy();
+    await expect(p).rejects.toMatchObject({ name: "SandboxLoadAborted" });
+  });
+
+  it("装不同的文档时立刻设置；重载还没装回就被新的加载取代时，不再装回旧文档", async () => {
+    const iframe = document.createElement("iframe");
+    iframe.srcdoc = "<p>a</p>";
+    const c = new SandboxController(iframe, { onStorage: vi.fn(), onError: vi.fn() });
+    const first = c.load("<p>a</p>").catch((e: Error) => e.name);
+    const second = c.load("<p>b</p>").catch((e: Error) => e.name);
+    expect(iframe.getAttribute("srcdoc")).toBe("<p>b</p>");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(iframe.getAttribute("srcdoc")).toBe("<p>b</p>");
+    c.destroy();
+    expect(await first).toBe("SandboxLoadAborted");
+    expect(await second).toBe("SandboxLoadAborted");
   });
 });

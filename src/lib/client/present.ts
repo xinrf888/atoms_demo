@@ -93,6 +93,8 @@ export function progressOf(run: Run | null): { done: number; total: number } | n
     const first = run.stages.find((s) => s.kind === kind)!;
     if (first.status === "done") done += 1;
   }
+  // 等用户确认需求时，需求这一步其实已经做完了
+  if (run.status === "awaiting_gate" && run.stages.some((s) => s.kind === "spec" && s.status === "running") && done === 0) done += 1;
   const last = run.stages.at(-1)!;
   if (run.fixCount > 0 && last.kind !== "fix" && last.status !== "done" && done > 0) done -= 1;
   return { done, total: main.length };

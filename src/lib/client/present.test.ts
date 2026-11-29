@@ -68,6 +68,8 @@ describe("isRunActive / progressOf", () => {
     expect(progressOf(r)).toEqual({ done: 3, total: 5 });
     const loop = { ...run("running", [stage("spec", "done"), stage("test_plan", "done"), stage("design", "done"), stage("code", "done"), stage("test_run", "done"), stage("fix", "running"), stage("test_run", "pending")]), fixCount: 1 };
     expect(progressOf(loop)).toEqual({ done: 4, total: 5 });
+    // 等用户确认需求时，需求这一步其实已经做完了
+    expect(progressOf(run("awaiting_gate", [stage("spec", "running"), stage("test_plan", "pending")]))).toEqual({ done: 1, total: 2 });
     expect(progressOf(null)).toBeNull();
   });
 });

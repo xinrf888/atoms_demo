@@ -52,18 +52,67 @@ describe("TestPlanSchema", () => {
     expect(TestPlanSchema.safeParse(plan).success).toBe(true);
   });
 
-  it("没有断言的检查不合格", () => {
-    const plan = { checks: [{ id: "c1", title: "x", hooks: [], steps: [], expect: [] }] };
-    expect(TestPlanSchema.safeParse(plan).success).toBe(false);
+  it("一条检查都没有才算不合格", () => {
+    expect(TestPlanSchema.safeParse({ checks: [] }).success).toBe(false);
   });
 
-  it("count 的值只能是数字或 >= 数字", () => {
+  it("count 的值写成数字或 >= 数字时保留；写成别的就丢掉这条断言并补一条", () => {
     const mk = (value: string) => ({
-      checks: [{ id: "c1", title: "x", hooks: [], steps: [], expect: [{ assert: "count", target: "p", value }] }],
+      checks: [{ id: "c1", title: "x", hooks: [], steps: [{ action: "click", target: "p" }], expect: [{ assert: "count", target: "p", value }] }],
     });
-    expect(TestPlanSchema.safeParse(mk("1")).success).toBe(true);
-    expect(TestPlanSchema.safeParse(mk(">=2")).success).toBe(true);
-    expect(TestPlanSchema.safeParse(mk("很多")).success).toBe(false);
+    expect(TestPlanSchema.parse(mk("1")).checks[0].expect).toEqual([{ assert: "count", target: "p", value: "1" }]);
+    expect(TestPlanSchema.parse(mk(">=2")).checks[0].expect).toEqual([{ assert: "count", target: "p", value: ">=2" }]);
+    expect(TestPlanSchema.parse(mk("很多")).checks[0].expect).toEqual([{ assert: "visible", target: "p" }]);
+  });
+});
+
+describe("TestPlanSchema 对模型写的检查很宽容", () => {
+  it("把常见的同义写法换成标准写法：fill 变 type、enter 变 press、过长的等待被压到上限", () => {
+    const plan = {
+      checks: [
+        {
+          id: "c1",
+          title: "能设置分钟数",
+          hooks: ["minutes"],
+          steps: [
+            { action: "fill", target: "[data-test=minutes]", value: "10" },
+            { action: "submit", target: "[data-test=minutes]", value: "Enter" },
+            { action: "wait", target: "", value: 3000 },
+          ],
+          expect: [{ assert: "containsText", target: "[data-test=time]", value: "09:5" }],
+        },
+      ],
+    };
+    const out = TestPlanSchema.parse(plan);
+    expect(out.checks[0].steps).toEqual([
+      { action: "type", target: "[data-test=minutes]", value: "10" },
+      { action: "press", target: "[data-test=minutes]", value: "Enter" },
+      { action: "wait", value: 2000 },
+    ]);
+    expect(out.checks[0].expect[0]).toEqual({ assert: "text", target: "[data-test=time]", value: "09:5" });
+  });
+
+  it("看不懂的动作和断言直接丢掉，不让整份计划作废", () => {
+    const plan = {
+      checks: [
+        {
+          id: "c1",
+          title: "x",
+          hooks: [],
+          steps: [{ action: "scroll", target: "window" }, { action: "click", target: "[data-test=a]" }],
+          expect: [{ assert: "toHaveScreenshot", target: "body" }, { assert: "visible", target: "[data-test=a]" }],
+        },
+      ],
+    };
+    const out = TestPlanSchema.parse(plan);
+    expect(out.checks[0].steps).toEqual([{ action: "click", target: "[data-test=a]" }]);
+    expect(out.checks[0].expect).toEqual([{ assert: "visible", target: "[data-test=a]" }]);
+  });
+
+  it("断言全被丢掉时，补一条“上一步操作的元素看得见”", () => {
+    const plan = { checks: [{ id: "c1", title: "x", hooks: [], steps: [{ action: "click", target: "[data-test=b]" }], expect: [{ assert: "magic", target: "x" }] }] };
+    const out = TestPlanSchema.parse(plan);
+    expect(out.checks[0].expect).toEqual([{ assert: "visible", target: "[data-test=b]" }]);
   });
 });
 

@@ -56,10 +56,75 @@ export const SpecSchema = z.object({
   summary: z.string().max(200).default(""),
 });
 
-export const TestPlanSchema = z.object({
+const MAX_WAIT_MS = 2000;
+
+// ---------- 宽容处理：模型写的检查常有同义写法 ----------
+// 看不懂的动作和断言直接丢掉，不让整份计划作废；常见的同义写法换成标准写法。
+
+const squash = (v: unknown) => String(v ?? "").toLowerCase().replace(/[_\-\s]/g, "");
+const anyWord = (text: string, words: string[]) => words.some((w) => text.includes(w));
+
+function normalizeStep(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const action = squash(r.action);
+  const target = typeof r.target === "string" && r.target.trim() ? r.target.trim() : undefined;
+  const value = r.value;
+  if (anyWord(action, ["wait", "sleep", "pause"])) {
+    return { action: "wait", value: Math.max(0, Math.min(MAX_WAIT_MS, Number(value) || 0)) };
+  }
+  if (!target) return null;
+  if (anyWord(action, ["fill", "input", "type", "clear"])) return value === undefined ? null : { action: "type", target, value: String(value).slice(0, 200) };
+  if (anyWord(action, ["press", "key", "enter", "submit"])) return { action: "press", target, value: String(value ?? "Enter").slice(0, 20) };
+  if (anyWord(action, ["click", "tap", "check", "select", "hover", "toggle"])) return { action: "click", target };
+  return null;
+}
+
+function normalizeAssertion(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const kind = squash(r.assert);
+  const target = typeof r.target === "string" && r.target.trim() ? r.target.trim() : undefined;
+  const value = r.value;
+  if (!target) return null;
+  if (anyWord(kind, ["absent", "hidden", "notvisible", "empty", "notexist"])) return { assert: "absent", target };
+  if (anyWord(kind, ["checked", "selected"])) return { assert: "checked", target, value: value === true || value === "true" };
+  if (anyWord(kind, ["count", "number", "length", "items"])) {
+    if (typeof value === "number" && Number.isFinite(value)) return { assert: "count", target, value: String(Math.max(0, Math.trunc(value))) };
+    if (typeof value === "string" && /^(>=\d+|\d+)$/.test(value.trim())) return { assert: "count", target, value: value.trim() };
+    return null;
+  }
+  if (anyWord(kind, ["value", "input"])) return value === undefined ? null : { assert: "value", target, value: String(value).slice(0, 200) };
+  if (anyWord(kind, ["text", "contain", "content", "label"])) return value === undefined ? null : { assert: "text", target, value: String(value).slice(0, 200) };
+  if (anyWord(kind, ["visible", "exist", "display", "show"])) return { assert: "visible", target };
+  return null;
+}
+
+function normalizePlan(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const checks = (raw as { checks?: unknown }).checks;
+  if (!Array.isArray(checks)) return raw;
+  return {
+    ...(raw as Record<string, unknown>),
+    checks: checks.map((c) => {
+      if (!c || typeof c !== "object") return c;
+      const check = c as Record<string, unknown>;
+      const steps = Array.isArray(check.steps) ? check.steps.map(normalizeStep).filter((x): x is Record<string, unknown> => !!x) : [];
+      const expect = Array.isArray(check.expect) ? check.expect.map(normalizeAssertion).filter((x): x is Record<string, unknown> => !!x) : [];
+      // 一条检查总得断言点什么：没有可用的断言时，看上一步操作的元素在不在
+      if (expect.length === 0) {
+        const last = [...steps].reverse().find((s) => typeof s.target === "string");
+        expect.push({ assert: "visible", target: last?.target ?? "body" });
+      }
+      return { ...check, steps, expect };
+    }),
+  };
+}
+
+export const TestPlanSchema = z.preprocess(normalizePlan, z.object({
   checks: z.array(CheckSchema).min(1).max(10),
   summary: z.string().max(200).default(""),
-});
+}));
 
 export const DesignSchema = z.object({
   layout: z.array(z.string().max(200)).max(10).default([]),

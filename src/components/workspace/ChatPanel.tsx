@@ -58,6 +58,14 @@ export function artifactOf(detail: ProjectDetailView | null, stageId: string | n
 
 const KIND_OF_STAGE: Record<string, ArtifactKind> = ARTIFACT_OF;
 
+/** 关卡上等着确认时，需求其实已经整理完了，不要再显示“正在理解” */
+function displayLine(run: Run, s: Run["stages"][number]): { who: string; text: string; state: LineState } {
+  if (run.status === "awaiting_gate" && s.kind === "spec" && s.status === "running") {
+    return { who: ROLE_NAME.pm, text: "需求整理好了，请你确认", state: "done" };
+  }
+  return stageLine(s);
+}
+
 function ProStage({ detail, run }: { detail: ProjectDetailView | null; run: Run }) {
   const [open, setOpen] = useState<string | null>(null);
   const [raw, setRaw] = useState<string | null>(null);
@@ -66,7 +74,7 @@ function ProStage({ detail, run }: { detail: ProjectDetailView | null; run: Run 
       {run.stages
         .filter((s) => s.status !== "pending")
         .map((s, i) => {
-          const line = stageLine(s);
+          const line = displayLine(run, s);
           const art = artifactOf(detail, s.artifactId, KIND_OF_STAGE[s.kind]);
           const ms = s.startedAt && s.endedAt ? s.endedAt - s.startedAt : null;
           const tokens = s.usage ? s.usage.inputTokens + s.usage.outputTokens : null;
@@ -131,7 +139,7 @@ function SimpleStages({ detail, run }: { detail: ProjectDetailView | null; run: 
       {run.stages
         .filter((s) => s.status !== "pending")
         .map((s) => {
-          const line = stageLine(s);
+          const line = displayLine(run, s);
           const report = s.kind === "test_run" ? artifactOf(detail, s.artifactId, "test_report") : null;
           return (
             <li key={s.id} className="flex items-start gap-2.5">

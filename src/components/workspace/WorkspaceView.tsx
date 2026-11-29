@@ -8,7 +8,7 @@ import { useDetailLevel } from "@/lib/client/detailLevel";
 import { pokeQuota } from "@/lib/client/examples";
 import { isRunActive } from "@/lib/client/present";
 import { useProject, type ProjectDetailView } from "@/lib/client/useProject";
-import type { AttentionChoice, StorageOp, TestJob, TestPlan } from "@/lib/types";
+import type { AttentionChoice, Spec, StorageOp, TestJob, TestPlan } from "@/lib/types";
 import { AcceptancePane } from "@/components/panes/AcceptancePane";
 import { CodePane } from "@/components/panes/CodePane";
 import { DecisionsPane } from "@/components/panes/DecisionsPane";
@@ -66,19 +66,38 @@ export function WorkspaceView({ id }: { id: string }) {
     return () => clearTimeout(t);
   }, [ops, id, seeded]);
 
-  // 验收在这里的浏览器里执行：领取任务，在预览的沙箱里跑，回传结果
+  // 验收在这里的浏览器里执行：领取任务，在预览的沙箱里跑，回传结果。
+  // 预览可能比运行状态晚一步才挂上，所以找不到控制器时稍后再试。
   const runId = run?.id;
   const status = run?.status;
+  const previewDocument = detail?.previewDocument;
   const { load, setTesting } = state;
   useEffect(() => {
     if (status !== "awaiting_client" || !runId || testingRef.current) return;
-    const controller = controllerRef.current;
-    if (!controller) return;
-    testingRef.current = true;
-    setNotice(null);
-    (async () => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const start = async () => {
+      const controller = controllerRef.current;
+      if (!controller) {
+        if (!stopped) timer = setTimeout(() => void start(), 400);
+        return;
+      }
+      let job: TestJob;
       try {
-        const { job } = await api<{ job: TestJob }>(`/api/runs/${runId}/test-job`);
+        ({ job } = await api<{ job: TestJob }>(`/api/runs/${runId}/test-job`));
+      } catch (e) {
+        setNotice(`验收没有开始：${messageOf(e)}`);
+        return;
+      }
+      // 取任务的过程中预览可能被重建（开发模式会重复挂载）：以当时的控制器为准，不对就重来
+      if (stopped) return;
+      if (controllerRef.current !== controller) {
+        timer = setTimeout(() => void start(), 100);
+        return;
+      }
+      testingRef.current = true;
+      setNotice(null);
+      try {
         setTesting({ checks: job.checks.map((x) => ({ id: x.id, title: x.title, status: "pending" })) });
         setTab("preview");
         setMobile(false);
@@ -95,13 +114,20 @@ export function WorkspaceView({ id }: { id: string }) {
         setTesting(null);
         const d = await load();
         pokeQuota();
-        if (d?.previewDocument) controller.load(d.previewDocument).catch(() => {});
+        // 回到正常的预览
+        const live = controllerRef.current;
+        if (d?.previewDocument && live) live.load(d.previewDocument).catch(() => {});
         setTimeout(() => {
           testingRef.current = false;
         }, 1500);
       }
-    })();
-  }, [status, runId, load, setTesting]);
+    };
+    void start();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [status, runId, load, setTesting, previewDocument]);
 
   const act = async (fn: () => Promise<unknown>) => {
     setPending(true);
@@ -182,8 +208,20 @@ export function WorkspaceView({ id }: { id: string }) {
   ) : null;
 
   const codeStage = run?.stages.find((s) => (s.kind === "code" || s.kind === "fix") && s.status === "running");
-  const spec = detail?.current.spec?.content as { outOfScope?: string[] } | undefined;
+  const spec = detail?.current.spec?.content as Spec | undefined;
   const head = run?.status;
+  // 关卡上项目还没正式改名，先用需求里的名字
+  const title = project?.name === "新项目" && spec?.name ? spec.name : project?.name;
+  const versionCount = detail?.versions.length ?? 0;
+
+  // 过程有更新时自动滚到底部（用户自己往上翻的时候就不再跟着滚）
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const stick = useRef(true);
+  const tick = `${run?.status}|${run?.stages.map((s) => s.status).join()}|${versionCount}|${state.testing?.checks.map((c) => c.status).join()}`;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [tick]);
 
   if (state.error && !detail) {
     return (
@@ -200,12 +238,19 @@ export function WorkspaceView({ id }: { id: string }) {
     <div className="flex h-full">
       <section className="flex w-[400px] shrink-0 flex-col border-r border-border">
         <header className="flex min-h-12 items-center gap-2 border-b border-border px-4 py-2">
-          <h1 className="truncate text-sm font-semibold">{project?.name ?? "加载中…"}</h1>
+          <h1 className="truncate text-sm font-semibold">{title ?? "加载中…"}</h1>
           {seeded && <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-xs text-muted">示例</span>}
-          <span className="ml-auto shrink-0 text-xs text-faint">{spec ? `版本 ${detail?.versions.length ?? 0}` : ""}</span>
+          <span className="ml-auto shrink-0 text-xs text-faint">{versionCount > 0 ? `版本 ${versionCount}` : ""}</span>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          }}
+          className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+        >
           {detail && (
             <ChatPanel
               run={run}

@@ -115,10 +115,16 @@ export class SandboxController {
         reject(new Error(`沙箱加载超时：${LOAD_TIMEOUT_MS} 毫秒内没有就绪`));
       }, LOAD_TIMEOUT_MS);
       if (this.iframe.getAttribute("srcdoc") === document) {
-        // 同一份文档再装一次（fresh 重载）：先摘掉属性，保证浏览器真的重新加载
+        // 同一份文档再装一次（fresh 重载）：先摘掉属性，保证浏览器真的重新加载。
+        // 要到下一个任务再装回去：同一个任务里摘了又设回，浏览器不会重新加载。
+        // 装回之前如果被新的加载取代了，就不再装回旧文档。
         this.iframe.removeAttribute("srcdoc");
+        setTimeout(() => {
+          if (this.loadResolve === resolve) this.iframe.srcdoc = document;
+        }, 0);
+      } else {
+        this.iframe.srcdoc = document;
       }
-      this.iframe.srcdoc = document;
     });
   }
 
