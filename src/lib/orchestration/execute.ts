@@ -216,6 +216,7 @@ export async function executeRun(initial: Run, ports: Ports): Promise<void> {
     run.error = err;
     run.finishedAt = now();
     persist();
+    repo.updateProject(P, { status: "failed" });
     emit({ type: "run.failed", runId: run.id, error: err });
   };
 
@@ -249,7 +250,7 @@ export async function executeRun(initial: Run, ports: Ports): Promise<void> {
       artifactId = art.id;
       summary = out.summary;
 
-      if (run.entry.type !== "build") break;
+      if (source().type !== "build") break;
 
       run.status = "awaiting_gate";
       persist();
@@ -308,9 +309,6 @@ export async function executeRun(initial: Run, ports: Ports): Promise<void> {
     );
     await ports.onUsage?.(out.usage);
     const app = out.content as AppSource;
-    if (new TextEncoder().encode(app.bodyHtml + app.styles.join("")).length > LIMITS.maxAppSourceBytes) {
-      throw new EngineError("ARTIFACT_INVALID", "生成的代码太大了，请重试。");
-    }
     const art = saveEngineArtifact(stage, "app_source", app, out, out.usage, out.prompt);
     finish(stage, art.id, out.summary, out.usage);
   };

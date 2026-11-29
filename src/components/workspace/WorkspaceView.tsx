@@ -55,7 +55,7 @@ export function WorkspaceView({ id }: { id: string }) {
     if (level === "simple" && (tab === "code" || tab === "decisions")) setTab("preview");
   }
 
-  // 应用写数据：攒 500 毫秒再一起同步到服务端
+  // 应用写数据：攒 500 毫秒再一起同步到服务端；页面隐藏时立刻发出去（M6）
   useEffect(() => {
     if (!ops.length) return;
     const t = setTimeout(() => {
@@ -64,6 +64,16 @@ export function WorkspaceView({ id }: { id: string }) {
       if (!seeded) api(`/api/projects/${id}/app-data`, { method: "POST", json: { ops: batch } }).catch(() => {});
     }, 500);
     return () => clearTimeout(t);
+  }, [ops, id, seeded]);
+  useEffect(() => {
+    const onHide = () => {
+      if (!ops.length || seeded) return;
+      api(`/api/projects/${id}/app-data`, { method: "POST", json: { ops } }).catch(() => {});
+      setOps([]);
+    };
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && onHide());
+    return () => window.removeEventListener("pagehide", onHide);
   }, [ops, id, seeded]);
 
   // 验收在这里的浏览器里执行：领取任务，在预览的沙箱里跑，回传结果。
@@ -261,6 +271,11 @@ export function WorkspaceView({ id }: { id: string }) {
               onAttention={(c) => void attention(c)}
               onRetry={() => void retry()}
               onPreview={() => setTab("preview")}
+              onRestorePrevious={() => {
+                const n = (detail?.versions.length ?? 0) - 1;
+                if (n >= 1) void restore(n);
+              }}
+              canRestore={(detail?.versions.length ?? 0) >= 2 && !seeded}
             />
           )}
         </div>

@@ -104,7 +104,7 @@ describe("RunManager", () => {
     try {
       await h.manager.startRun("p1", { type: "build", idea: "做一个待办清单" }, "k", { autoContinue: false });
       await expect(h.manager.startRun("p1", { type: "build", idea: "再来" }, "k", { autoContinue: false })).rejects.toMatchObject({ status: 409 });
-      await expect(h.manager.startRun("seed", { type: "build", idea: "x" }, "k", { autoContinue: false })).rejects.toMatchObject({ name: "SeededProjectError" });
+      await expect(h.manager.startRun("seed", { type: "build", idea: "x" }, "k2", { autoContinue: false })).rejects.toMatchObject({ name: "SeededProjectError" });
     } finally {
       h.close();
     }
@@ -201,10 +201,46 @@ describe("RunManager", () => {
     const m = new RunManager({ repo: h.repo, engine: () => slow, autoContinueMs: 5, dailyTokenBudget: 1e6, maxConcurrentModelCalls: 1 });
     try {
       h.repo.createProject({ id: "p2", name: "第二个" });
-      await m.startRun("p1", { type: "build", idea: "a" }, "k", { autoContinue: true });
-      await m.startRun("p2", { type: "build", idea: "b" }, "k", { autoContinue: true });
+      await m.startRun("p1", { type: "build", idea: "a" }, "k1", { autoContinue: true });
+      await m.startRun("p2", { type: "build", idea: "b" }, "k2", { autoContinue: true });
       await waitFor(() => [h.repo.latestRun("p1")!.status, h.repo.latestRun("p2")!.status].every((s) => s === "awaiting_client"));
       expect(peak).toBe(1);
+    } finally {
+      h.close();
+    }
+  });
+});
+
+describe("关卡修订上限（I1）", () => {
+  it("改满 3 次之后，再点改一下被拒绝，确认不受影响", async () => {
+    const h = await setup({ autoContinue: false });
+    try {
+      const run = await h.manager.startRun("p1", { type: "build", idea: "做一个待办清单" }, "k", { autoContinue: false });
+      await waitFor(() => h.repo.latestRun("p1")!.status === "awaiting_gate");
+      const settle = () => new Promise((r) => setTimeout(r, 40));
+      for (let i = 0; i < 3; i++) {
+        await settle(); // 状态先落库、关卡条目随后注册；等这个极小的窗口
+        h.manager.resolveGate(run.id, { action: "revise", feedback: `改 ${i + 1}` });
+        await waitFor(() => h.repo.latestRun("p1")!.status === "awaiting_gate");
+      }
+      await settle();
+      expect(() => h.manager.resolveGate(run.id, { action: "revise", feedback: "第 4 次" })).toThrow(expect.objectContaining({ status: 409 }));
+      h.manager.resolveGate(run.id, { action: "confirm" });
+      // 确认后立刻进入下一阶段；假引擎很快，"running" 可能一闪而过
+      await waitFor(() => ["running", "awaiting_client"].includes(h.repo.latestRun("p1")!.status));
+    } finally {
+      h.close();
+    }
+  });
+});
+
+describe("同一访客同时只能有一个运行（M1）", () => {
+  it("第二个项目上的运行被拒绝", async () => {
+    const h = await setup({ autoContinue: false });
+    try {
+      h.repo.createProject({ id: "p2", name: "第二个" });
+      await h.manager.startRun("p1", { type: "build", idea: "a" }, "k", { autoContinue: false });
+      await expect(h.manager.startRun("p2", { type: "build", idea: "b" }, "k", { autoContinue: false })).rejects.toMatchObject({ status: 429 });
     } finally {
       h.close();
     }

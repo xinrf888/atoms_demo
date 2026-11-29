@@ -34,6 +34,8 @@ export interface ManagerOptions {
 interface GateEntry {
   resolve(d: GateDecision): void;
   timer: NodeJS.Timeout | null;
+  /** 还允许几次"改一下"；编排层传进来，这里强制执行（FR-03） */
+  canRevise: boolean;
 }
 interface AttentionEntry {
   resolve(c: AttentionChoice): void;
@@ -51,6 +53,8 @@ export class RunManager {
   private readonly jobs = new Map<string, JobEntry>();
   private readonly listeners = new Map<string, Set<(e: RunEvent) => void>>();
   private readonly everyone: Array<(e: RunEvent) => void> = [];
+  /** 同一访客正在进行中的运行（NFR-06：同时 1 次） */
+  private readonly visitorRuns = new Map<string, string>();
   private readonly autoByRun = new Map<string, boolean>();
   private inflight = 0;
   private readonly waiters: Array<() => void> = [];
@@ -110,6 +114,9 @@ export class RunManager {
   async startRun(projectId: string, entry: Run["entry"], visitor: string, o: { autoContinue?: boolean } = {}): Promise<Run> {
     if (!this.repo.getProject(projectId)) throw new HttpError(404, "NOT_FOUND", "这个项目不存在。");
     if (this.repo.activeRun(projectId)) throw new HttpError(409, "CONFLICT", "这个项目还有步骤在进行，等它结束再试。");
+    const mine = this.visitorRuns.get(visitor);
+    if (mine && this.repo.getRun(mine) && !TERMINAL_RUN_STATUSES.has(this.repo.getRun(mine)!.status))
+      throw new HttpError(429, "RATE_LIMITED", "你有一个生成还在进行，等它完成再开始下一个。");
     const run: Run = {
       id: randomUUID(),
       projectId,
@@ -122,6 +129,7 @@ export class RunManager {
       finishedAt: null,
     };
     this.repo.createRun(run); // 示例项目会在这里被拒绝
+    this.visitorRuns.set(visitor, run.id);
     this.autoByRun.set(run.id, o.autoContinue ?? true);
     this.repo.updateProject(projectId, { status: "building" });
     void this.execute(run.id, visitor);
@@ -165,7 +173,7 @@ export class RunManager {
       engine,
       repo: this.repo,
       emit: (e) => this.emit(runId, e),
-      openGate: (id, spec, revision) => this.openGate(id, spec, revision),
+      openGate: (id, spec, revision, canRevise) => this.openGate(id, spec, revision, canRevise),
       waitForAttention: (id) => this.waitForAttention(id),
       runInBrowser: (id, input) => this.runInBrowser(id, input),
       onUsage: async (u) => this.repo.addUsage(visitor, dayKey(Date.now()), u.inputTokens, u.outputTokens),
@@ -185,12 +193,13 @@ export class RunManager {
       this.attentions.delete(runId);
       this.jobs.delete(runId);
       this.autoByRun.delete(runId);
+      if (this.visitorRuns.get(visitor) === runId) this.visitorRuns.delete(visitor);
     }
   }
 
-  private openGate(runId: string, _spec: Spec, revision: number): Promise<GateDecision> {
+  private openGate(runId: string, _spec: Spec, revision: number, canRevise = true): Promise<GateDecision> {
     return new Promise<GateDecision>((resolve) => {
-      const entry: GateEntry = { resolve, timer: null };
+      const entry: GateEntry = { resolve, timer: null, canRevise };
       this.gates.set(runId, entry);
       const ms = this.opts.autoContinueMs ?? 20_000;
       const auto = this.autoByRun.get(runId) ?? true;
@@ -205,6 +214,8 @@ export class RunManager {
   resolveGate(runId: string, decision: GateDecision): void {
     const entry = this.gates.get(runId);
     if (!entry) throw new HttpError(409, "CONFLICT", "现在没有等你确认的需求。");
+    if (decision.action === "revise" && !entry.canRevise)
+      throw new HttpError(409, "CONFLICT", "已经改过 3 次需求了，请从给出的版本里选一个，或在完成后继续提修改。");
     if (entry.timer) clearTimeout(entry.timer);
     this.gates.delete(runId);
     this.repo.updateRun(runId, { gateDeadline: null });

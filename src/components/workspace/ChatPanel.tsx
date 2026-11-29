@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Artifact, ArtifactKind, AttentionChoice, Run, Spec, TestReport } from "@/lib/types";
+import type { Artifact, ArtifactKind, AttentionChoice, Run, Spec, TestPlan, TestReport } from "@/lib/types";
 import { ROLE_OF } from "@/lib/types";
 import type { ProjectDetailView } from "@/lib/client/useProject";
 import { ROLE_NAME, STAGE_NAME } from "@/lib/types";
@@ -134,6 +134,9 @@ function ProStage({ detail, run }: { detail: ProjectDetailView | null; run: Run 
 }
 
 function SimpleStages({ detail, run }: { detail: ProjectDetailView | null; run: Run }) {
+  // FR-04：代码生成之前，先把"怎样才算做完"讲给用户听
+  const planStage = run.stages.find((s) => s.kind === "test_plan");
+  const plan = planStage?.status === "done" && detail ? (detail.current.test_plan?.content as TestPlan | undefined) : null;
   return (
     <ol className="space-y-3">
       {run.stages
@@ -155,6 +158,24 @@ function SimpleStages({ detail, run }: { detail: ProjectDetailView | null; run: 
             </li>
           );
         })}
+      {plan && (
+        <li className="flex items-start gap-2.5">
+          <RoleAvatar role="qa" />
+          <div className="min-w-0 flex-1 pt-0.5">
+            <div className="text-sm leading-6">
+              <span className="font-medium">测试员</span>
+              <span className="text-muted"> · 完成后会自动检查这 {plan.checks.length} 项：</span>
+            </div>
+            <ol className="mt-1 space-y-0.5 pl-1">
+              {plan.checks.map((c) => (
+                <li key={c.id} className="text-xs text-muted">
+                  ○ {c.title}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </li>
+      )}
     </ol>
   );
 }
@@ -190,6 +211,7 @@ function GateCard({ spec, deadline, pending, onGate }: { spec: Spec | null | und
                     <li key={f.id}>
                       <span className="font-medium">{f.title}</span>
                       <span className="text-muted">：{f.description}</span>
+                      <div className="text-xs text-faint">怎样算做到：{f.criterion}</div>
                     </li>
                   ))}
                 </ol>
@@ -256,9 +278,12 @@ export interface ChatProps {
   onAttention: (c: AttentionChoice) => void;
   onRetry: () => void;
   onPreview: () => void;
+  /** FR-05 的第三个选择：恢复到上一个版本 */
+  onRestorePrevious: () => void;
+  canRestore: boolean;
 }
 
-export function ChatPanel({ run, detail, level, pending, onGate, onAttention, onRetry, onPreview }: ChatProps) {
+export function ChatPanel({ run, detail, level, pending, onGate, onAttention, onRetry, onPreview, onRestorePrevious, canRestore }: ChatProps) {
   const head = headline(run);
   const progress = progressOf(run);
   const status = run?.status;
@@ -312,8 +337,12 @@ export function ChatPanel({ run, detail, level, pending, onGate, onAttention, on
             <Button variant="ghost" onClick={() => onAttention("accept")} disabled={pending}>
               接受当前版本
             </Button>
+            {canRestore && (
+              <Button variant="ghost" onClick={onRestorePrevious}>
+                恢复上一版本
+              </Button>
+            )}
           </div>
-          <div className="text-xs text-faint">也可以到“概览”里恢复到上一个版本。</div>
         </Card>
       )}
 
