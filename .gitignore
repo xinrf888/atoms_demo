@@ -1,6 +1,12 @@
 # 依赖
 node_modules/
 .pnpm-store/
+/.pnp
+.pnp.*
+coverage/
+
+# 执行计划的临时工作区（账本、简报）
+.superpowers/
 
 # Next.js 构建产物
 .next/

@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0b0b0f;
+  --color-surface: #14141a;
+  --color-raised: #1c1c24;
+  --color-border: #272732;
+  --color-text: #ececf1;
+  --color-muted: #9b9ba9;
+  --color-faint: #6b6b7a;
+  --color-accent: #7c6bff;
+  --color-accent-strong: #9a8dff;
+  --color-accent-soft: #26214a;
+  --color-ok: #34c77b;
+  --color-ok-soft: #12301f;
+  --color-warn: #f2a93b;
+  --color-warn-soft: #332612;
+  --color-bad: #f0595a;
+  --color-bad-soft: #361718;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Microsoft YaHei", monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #33333f transparent;
+}
+
+@keyframes openline-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.openline-pulse {
+  animation: openline-pulse 1.4s ease-in-out infinite;
+}
