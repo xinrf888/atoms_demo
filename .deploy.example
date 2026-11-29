@@ -1,0 +1,5 @@
+# 复制为 .deploy.env 并填入服务器。.deploy.env 已被 git 忽略，永不入库。
+# 写法：用户名@服务器地址
+DEPLOY_HOST=root@203.0.113.10
+# 可选：对外端口，默认 3000
+# DEPLOY_PORT=3000

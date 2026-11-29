@@ -1,0 +1,16 @@
+services:
+  openline:
+    image: openline:latest
+    container_name: openline
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    # 这台服务器整机解析不了公网域名，容器自己指定 DNS
+    dns:
+      - 223.5.5.5
+      - 223.6.6.6
+    mem_limit: 400m
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
