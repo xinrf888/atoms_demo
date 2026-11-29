@@ -6,6 +6,7 @@ import { TestReportSchema } from "@/lib/artifacts/schemas";
 import { getConfig, dayKey } from "@/lib/config";
 import { openDatabase } from "@/lib/db/connection";
 import { migrate } from "@/lib/db/migrations";
+import { importSeeds } from "@/lib/db/seeds";
 import { createRepo, type Repo } from "@/lib/db/repo";
 import { EngineError, type Engine } from "@/lib/engine/types";
 import { createTeamPipeline } from "@/lib/engine/teamPipeline";
@@ -279,6 +280,7 @@ export function getManager(): RunManager {
   const cfg = getConfig();
   const db = openDatabase(path.join(cfg.dataDir, "openline.db"));
   migrate(db);
+  importSeeds(db, path.join(process.cwd(), "seeds"));
   const repo = createRepo(db);
   // 探针结论：默认模式下模型先思考，首字要等一两分钟，还会挤占 token 上限；所有阶段都关闭思考
   const model = createAnthropicCompatClient({
