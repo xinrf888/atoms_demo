@@ -19,7 +19,7 @@ function artifact(kind: Artifact["kind"], content: Artifact["content"] = { name:
 }
 
 function run(id: string, status: Run["status"], stages: Stage[] = []): Run {
-  return { id, projectId: P, entry: { type: "build" }, status, fixCount: 0, stages, error: null, createdAt: 1, finishedAt: null };
+  return { id, projectId: P, entry: { type: "build", idea: "做一个待办清单" }, status, fixCount: 0, stages, error: null, createdAt: 1, finishedAt: null };
 }
 
 beforeEach(() => {

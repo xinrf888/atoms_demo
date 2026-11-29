@@ -162,6 +162,27 @@ function headParts(app: AppSource, opts: { runtimeHtml: string; baseCss: string 
   ].filter(Boolean);
 }
 
+/** 给工程师看的干净文档：没有运行时和内容安全策略，打回和改代码时作为"上一版代码"交给模型。 */
+export function sourceDocument(app: AppSource): string {
+  return [
+    "<!doctype html>",
+    '<html lang="zh-CN">',
+    "<head>",
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<title>${escapeHtml(app.title)}</title>`,
+    app.headHtml,
+    app.styles.length ? `<style>${app.styles.join("\n")}</style>` : "",
+    "</head>",
+    "<body>",
+    app.bodyHtml,
+    "</body>",
+    "</html>",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** 平台拼装的文档：运行时脚本排在所有应用脚本之前。`runtimeHtml` 是已经成形的 script 标签。 */
 export function assembleDocument(app: AppSource, opts: { runtimeHtml: string; baseCss: string }): string {
   return headParts(app, opts).join("\n");

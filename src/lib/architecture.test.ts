@@ -27,6 +27,11 @@ describe("findForbiddenImports", () => {
     expect(findForbiddenImports(bad, ORCHESTRATION_FORBIDDEN)).toEqual(["node:fs", "@/lib/db/repo"]);
     expect(findForbiddenImports('import { planStages } from "./plan";', ORCHESTRATION_FORBIDDEN)).toEqual([]);
   });
+
+  it("只引入类型的导入不算依赖（编译后不存在）", () => {
+    expect(findForbiddenImports('import type { Repo } from "@/lib/db/repo";', ORCHESTRATION_FORBIDDEN)).toEqual([]);
+    expect(findForbiddenImports('import { type Repo } from "@/lib/db/repo";', ORCHESTRATION_FORBIDDEN)).toEqual(["@/lib/db/repo"]);
+  });
 });
 
 describe("分层依赖", () => {

@@ -7,7 +7,7 @@ function stage(kind: Stage["kind"], status: Stage["status"]): Stage {
 }
 
 function prev(stages: Stage[]): Run {
-  return { id: "prev", projectId: "p", entry: { type: "build" }, status: "failed", fixCount: 0, stages, error: null, createdAt: 1, finishedAt: 2 };
+  return { id: "prev", projectId: "p", entry: { type: "build", idea: "做一个待办清单" }, status: "failed", fixCount: 0, stages, error: null, createdAt: 1, finishedAt: 2 };
 }
 
 function report(passed: number, total: number): TestReport {
@@ -16,7 +16,7 @@ function report(passed: number, total: number): TestReport {
 
 describe("planStages", () => {
   it("新建：需求 → 验收计划 → 设计 → 代码 → 验收执行", () => {
-    expect(planStages({ type: "build" })).toEqual(["spec", "test_plan", "design", "code", "test_run"]);
+    expect(planStages({ type: "build", idea: "做一个待办清单" })).toEqual(["spec", "test_plan", "design", "code", "test_run"]);
   });
 
   it("追加修改：更新需求和验收计划后改代码，设计按需插入", () => {

@@ -180,7 +180,7 @@ export interface Stage {
 }
 
 export type Entry =
-  | { type: "build" }
+  | { type: "build"; idea: string }
   | { type: "change"; request: string }
   | { type: "rerun"; from: "spec" | "test_plan" | "app_source" }
   | { type: "retry"; fromRunId: string }
