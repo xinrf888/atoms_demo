@@ -1,0 +1,9 @@
+# 统一用 LF，避免 Windows 与服务器之间换行符不一致
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary

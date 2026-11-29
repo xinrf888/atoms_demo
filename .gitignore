@@ -1,0 +1,36 @@
+# 依赖
+node_modules/
+.pnpm-store/
+
+# Next.js 构建产物
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# 环境变量与密钥：永不入库
+.env
+.env.*
+!.env.example
+*.pem
+
+# 本地数据
+data/
+*.db
+*.db-*
+
+# 本地工具的状态目录（含会话记录）
+.remember/
+.omc/
+.playwright/
+.playwright-mcp/
+.claude/
+
+# 题目原文含个人信息，不入公开仓库
+docs/atoms_requirements.md
+
+# 其他
+.DS_Store
+npm-debug.log*
+pnpm-debug.log*
+.vercel
