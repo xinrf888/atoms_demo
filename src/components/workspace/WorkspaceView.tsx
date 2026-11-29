@@ -8,7 +8,7 @@ import { useDetailLevel } from "@/lib/client/detailLevel";
 import { pokeQuota } from "@/lib/client/examples";
 import { isRunActive } from "@/lib/client/present";
 import { useProject, type ProjectDetailView } from "@/lib/client/useProject";
-import type { AttentionChoice, Spec, StorageOp, TestJob, TestPlan } from "@/lib/types";
+import type { AttentionChoice, StorageOp, TestJob, TestPlan } from "@/lib/types";
 import { AcceptancePane } from "@/components/panes/AcceptancePane";
 import { CodePane } from "@/components/panes/CodePane";
 import { DecisionsPane } from "@/components/panes/DecisionsPane";
@@ -208,10 +208,10 @@ export function WorkspaceView({ id }: { id: string }) {
   ) : null;
 
   const codeStage = run?.stages.find((s) => (s.kind === "code" || s.kind === "fix") && s.status === "running");
-  const spec = detail?.current.spec?.content as Spec | undefined;
   const head = run?.status;
   // 关卡上项目还没正式改名，先用需求里的名字
-  const title = project?.name === "新项目" && spec?.name ? spec.name : project?.name;
+  const gateSpec = detail?.current.spec?.content as { name?: string } | undefined;
+  const title = project?.name === "新项目" && gateSpec?.name ? gateSpec.name : project?.name;
   const versionCount = detail?.versions.length ?? 0;
 
   // 过程有更新时自动滚到底部（用户自己往上翻的时候就不再跟着滚）
@@ -260,7 +260,6 @@ export function WorkspaceView({ id }: { id: string }) {
               onGate={(a, f) => void gate(a, f)}
               onAttention={(c) => void attention(c)}
               onRetry={() => void retry()}
-              onSuggest={(t) => void change(t)}
               onPreview={() => setTab("preview")}
             />
           )}

@@ -4,7 +4,7 @@
  * 用法：node scripts/export-seed.mjs <项目id> <新id> <展示名>
  * 前提：DATA_DIR 下的 openline.db 里有这个项目（用开发服务器跑真实流水线生成）。
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 

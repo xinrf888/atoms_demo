@@ -255,11 +255,10 @@ export interface ChatProps {
   onGate: (a: "confirm" | "revise", feedback?: string) => void;
   onAttention: (c: AttentionChoice) => void;
   onRetry: () => void;
-  onSuggest: (text: string) => void;
   onPreview: () => void;
 }
 
-export function ChatPanel({ run, detail, level, pending, onGate, onAttention, onRetry, onSuggest, onPreview }: ChatProps) {
+export function ChatPanel({ run, detail, level, pending, onGate, onAttention, onRetry, onPreview }: ChatProps) {
   const head = headline(run);
   const progress = progressOf(run);
   const status = run?.status;
@@ -268,7 +267,6 @@ export function ChatPanel({ run, detail, level, pending, onGate, onAttention, on
   const spec = detail?.current.spec?.content as Spec | undefined;
   const request = run?.entry.type === "build" ? run.entry.idea : run?.entry.type === "change" ? run.entry.request : null;
   const version = detail?.versions.at(-1);
-  const suggestions = spec?.outOfScope.slice(0, 3) ?? [];
 
   return (
     <div className="space-y-4">
@@ -342,15 +340,6 @@ export function ChatPanel({ run, detail, level, pending, onGate, onAttention, on
               在预览里试试
             </Button>
           </div>
-          {suggestions.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {suggestions.map((s) => (
-                <button key={s} type="button" onClick={() => onSuggest(`请加上：${s}`)} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted hover:border-accent hover:text-text">
-                  加上：{s}
-                </button>
-              ))}
-            </div>
-          )}
         </Card>
       )}
     </div>
