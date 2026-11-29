@@ -10,6 +10,7 @@ ENV NODE_ENV=production \
 COPY app ./
 COPY static ./.next/static
 COPY public ./public
+COPY seeds ./seeds
 
 # 数据目录给非 root 用户；SQLite 文件放在挂载进来的宿主机目录里
 RUN mkdir -p /app/data && chown -R node:node /app

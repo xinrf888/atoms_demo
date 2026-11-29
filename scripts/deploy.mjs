@@ -94,6 +94,7 @@ await step("打包 standalone 产物", () => {
   flattenNodeModules(path.join(sa, "node_modules"), path.join(appDir, "node_modules"));
   cpSync(path.join(root, ".next", "static"), path.join(b, "static"), { recursive: true });
   cpSync(path.join(root, "public"), path.join(b, "public"), { recursive: true });
+  if (existsSync(path.join(root, "seeds"))) cpSync(path.join(root, "seeds"), path.join(b, "seeds"), { recursive: true });
   cpSync(path.join(root, "Dockerfile"), path.join(b, "Dockerfile"));
   writeFileSync(path.join(b, "app", "VERSION"), `${sha}\n`);
   // 用相对路径：GNU tar 会把 "D:\..." 里的冒号当成远程主机

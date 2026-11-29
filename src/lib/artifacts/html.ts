@@ -137,7 +137,7 @@ export function parseAppHtml(raw: string): AppSource | null {
 /** 禁止一切网络请求；只允许内联脚本和样式。"零外部依赖"在运行时也被强制。 */
 const CSP =
   "default-src 'unsafe-inline' 'self' data: blob:; connect-src 'none'; img-src data: blob:; " +
-  "font-src data:; media-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'";
+  "font-src data:; media-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'";
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

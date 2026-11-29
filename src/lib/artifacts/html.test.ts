@@ -59,6 +59,8 @@ describe("assembleDocument", () => {
     expect(doc.startsWith("<!doctype html>")).toBe(true);
     expect(doc).toContain('<html lang="zh-CN">');
     expect(doc).toContain("connect-src 'none'");
+    // 自提交要放行（很多应用用 <form> 提交来添加条目），外传被 connect-src 挡住
+    expect(doc).toContain("form-action 'self'");
     expect(doc).toContain("<style>html{}</style>");
     expect(doc).toContain("<style>body{color:red}</style>");
     expect(doc.indexOf("__RUNTIME__")).toBeLessThan(doc.indexOf("textContent='Hi'"));
