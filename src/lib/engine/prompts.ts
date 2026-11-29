@@ -122,3 +122,59 @@ export function buildPrompt(kind: ModelStage, input: StageInput): string {
   );
   return parts.join("\n\n");
 }
+
+// ---------- 补钩子（代码阶段的内部步骤，用户看不到） ----------
+
+/** 补钩子用的系统提示词：还是工程师的角色，但只做"补 data-test 属性"这一件事 */
+export const HOOK_FILL_SYSTEM =
+  COMMON + " 你的角色是工程师，正在给刚写好的页面补上验收需要的 data-test 属性。严格按要求输出，不要输出任何多余的解释。";
+
+const hookList = (missing: string[]) => missing.map((h) => `[data-test=${h}]`).join("、");
+
+/** 开头一段：缺哪些钩子、验收计划里哪些检查用到它们（checks 是调用方序列化好的 JSON） */
+function hookFillHead(missing: string[], checks: string): string {
+  return (
+    "下面是一份 HTML 文档，以及验收计划要求、但文档里还没有的 data-test 钩子名。\n" +
+    `缺少的钩子：${hookList(missing)}\n\n` +
+    `验收计划里用到这些钩子的检查（帮你判断该加在哪个元素上）：\n${checks}\n\n`
+  );
+}
+
+/** 实测漏掉的钩子多半在脚本里动态生成的元素上（列表项、卡片），而且必须写成字面形式才能过静态检查 */
+const DYNAMIC_HINT =
+  "- 元素如果是脚本里动态生成的（例如用模板字符串拼出来的 <li>、卡片），就改脚本里生成它的那段标签，在里面直接写 data-test=\"钩子名\"。" +
+  "- 必须写成 data-test=\"钩子名\" 这个字面形式，让它在源码里能直接搜到；不要用 setAttribute、dataset 或 class 代替。";
+
+/** 第一次尝试：只输出一组 find / replace 补丁 */
+export function buildHookPatchPrompt(html: string, missing: string[], checks: string): string {
+  return (
+    hookFillHead(missing, checks) +
+    '任务：给每个缺少的钩子挑一个最合适的元素（检查里被操作或查看的那个），把 data-test="钩子名" 加到它的开始标签上。\n' +
+    DYNAMIC_HINT +
+    '\n只输出一个 JSON 数组，每一项是 {"find":"…","replace":"…"}，数组不能为空：\n' +
+    "- find：从文档里逐字复制的一段文字，必须能在文档里原样找到。写那个元素的开始标签，例如 <button id=\"add\">；" +
+    "如果这段文字在文档里出现多次，就多带前后几个字符让它只出现一次（平台只替换第一处）。\n" +
+    "- replace：把 find 原样抄一遍，只在这个开始标签里加上 data-test=\"钩子名\"，其他一个字符都不要改，不要改 id、class 或其他已有属性。\n" +
+    "- 每个缺少的钩子至少对应一项；一个元素只加一个 data-test。\n" +
+    `- 示例：${JSON.stringify([{ find: '<button class="add">', replace: '<button class="add" data-test="add">' }])}\n` +
+    "只输出 JSON 数组本身，不要解释，不要 Markdown 围栏。\n\n" +
+    "HTML 文档：\n" +
+    html +
+    `\n\n现在输出 JSON 数组：给 ${hookList(missing)} 各补上 data-test。`
+  );
+}
+
+/** 第二次尝试：输出加了属性的完整 HTML */
+export function buildHookRewritePrompt(html: string, missing: string[], checks: string): string {
+  return (
+    hookFillHead(missing, checks) +
+    '任务：把缺少的 data-test="钩子名" 加到合适的元素上（检查里被操作或查看的那个；一个元素只加一个），然后输出修改后的完整 HTML 文档。\n' +
+    "- 元素如果是脚本里动态生成的，就改脚本里生成它的那段标签，直接写 data-test=\"钩子名\"。\n" +
+    "- 如果脚本里是用 setAttribute('data-test', '钩子名') 或 dataset.test 设置的，静态检查认不出来：请改成用模板字符串或 innerHTML 生成这个元素，让 data-test=\"钩子名\" 以字面形式出现在源码里；其他逻辑保持不变。\n" +
+    "除了加这几个属性，其他任何一个字符都不要改：不要重排、不要重新格式化、不要删减或补充任何内容。" +
+    "从 <!doctype html> 开始输出，不要 Markdown 围栏，不要任何说明文字。\n\n" +
+    "HTML 文档：\n" +
+    html +
+    `\n\n现在输出修改后的完整 HTML 文档，务必给 ${hookList(missing)} 各加上 data-test。`
+  );
+}

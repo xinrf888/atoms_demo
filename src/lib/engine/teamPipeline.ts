@@ -4,8 +4,9 @@ import { LIMITS } from "@/lib/config";
 import { ArtifactValidationError, FallbackSummary, ModelUnavailableError, completeJson, isPlainSummary } from "@/lib/model";
 import type { ModelClient } from "@/lib/model";
 import type { ModelStage, PromptRecord } from "@/lib/types";
+import { addUsage, fillMissingHooks } from "./hooks";
 import { SYSTEM, buildPrompt } from "./prompts";
-import { EngineError, type Engine, type StageContent, type StageOutput } from "./types";
+import { EngineError, type Engine, type StageContent, type StageInput, type StageOutput } from "./types";
 
 /**
  * 团队流水线引擎（ADR-0001、ADR-0006）：每个阶段一次聚焦的模型调用。
@@ -58,14 +59,19 @@ export function createTeamPipeline(model: ModelClient, opts: PipelineOptions = {
     });
   }
 
-  /** 代码、打回：模型流式输出一份完整的 HTML，由平台解析 */
-  async function htmlStage(kind: "code" | "fix", prompt: string, onDelta?: (chunk: string) => void): Promise<StageOutput> {
+  /**
+   * 代码、打回：模型流式输出一份完整的 HTML，由平台解析。
+   * 解析之后有一个用户看不到的内部步骤：验收要求的 data-test 钩子缺了就先补上（补丁 → 整份重写），
+   * 都不行就原样返回，交给后面的静态检查和打回。补钩子的 token 用量并进本阶段的 usage。
+   */
+  async function htmlStage(kind: "code" | "fix", input: StageInput, prompt: string, onDelta?: (chunk: string) => void): Promise<StageOutput> {
     return run(kind, prompt, async (signal) => {
       const { text, usage } = await model.stream({ system: SYSTEM[kind], prompt, maxTokens: LIMITS.maxTokens[kind], signal }, onDelta ?? (() => {}));
       const app = parseAppHtml(text);
       if (!app) throw new EngineError("ARTIFACT_INVALID", "工程师这次没有写出可用的页面，可以重试。");
       const promptRecord: PromptRecord = { system: SYSTEM[kind], prompt };
-      return { content: app, summary: FallbackSummary[kind], prompt: promptRecord, usage };
+      const filled = await fillMissingHooks(model, app, input.testPlan, signal);
+      return { content: filled.app, summary: FallbackSummary[kind], prompt: promptRecord, usage: addUsage(usage, filled.usage) };
     });
   }
 
@@ -73,7 +79,7 @@ export function createTeamPipeline(model: ModelClient, opts: PipelineOptions = {
     id: "team-pipeline",
     produce(kind, input, onDelta) {
       const prompt = buildPrompt(kind, input);
-      if (kind === "code" || kind === "fix") return htmlStage(kind, prompt, onDelta);
+      if (kind === "code" || kind === "fix") return htmlStage(kind, input, prompt, onDelta);
       return jsonStage(kind, prompt);
     },
   };
