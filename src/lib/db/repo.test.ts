@@ -74,7 +74,7 @@ describe("运行", () => {
     expect(got.fixCount).toBe(2);
     expect(got.finishedAt).toBe(9);
     expect(got.stages[0].kind).toBe("spec");
-    expect(got.entry).toEqual({ type: "build" });
+    expect(got.entry).toEqual({ type: "build", idea: "做一个待办清单" });
   });
 
   it("只把未结束的运行当作进行中；取最近一条", () => {
