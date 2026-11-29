@@ -42,3 +42,6 @@ docs/atoms_requirements.md
 npm-debug.log*
 pnpm-debug.log*
 .vercel
+
+# 个人截图不入库
+docs/*.png
