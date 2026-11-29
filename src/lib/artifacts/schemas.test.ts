@@ -14,20 +14,24 @@ const validSpec = {
   summary: "产品经理已经把你的想法整理成了需求",
 };
 
+const omit = (o: object, key: string) => {
+  const copy = { ...o } as Record<string, unknown>;
+  delete copy[key];
+  return copy;
+};
+
 describe("SpecSchema", () => {
   it("接受合格的需求规格", () => {
     expect(SpecSchema.safeParse(validSpec).success).toBe(true);
   });
 
   it("没有功能时不合格", () => {
-    const { features, ...rest } = validSpec;
-    expect(SpecSchema.safeParse({ ...rest, features: [] }).success).toBe(false);
+    expect(SpecSchema.safeParse(omit(validSpec, "features")).success).toBe(false);
   });
 
   it("redesign 缺省为否，写成'是'也算真", () => {
-    const { redesign, ...rest } = validSpec;
-    expect(SpecSchema.parse(rest).redesign).toBe(false);
-    expect(SpecSchema.parse({ ...rest, redesign: "是" }).redesign).toBe(true);
+    expect(SpecSchema.parse(omit(validSpec, "redesign")).redesign).toBe(false);
+    expect(SpecSchema.parse({ ...omit(validSpec, "redesign"), redesign: "是" }).redesign).toBe(true);
   });
 });
 

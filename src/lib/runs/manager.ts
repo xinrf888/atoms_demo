@@ -164,7 +164,7 @@ export class RunManager {
       engine,
       repo: this.repo,
       emit: (e) => this.emit(runId, e),
-      openGate: (id, spec, revision, canRevise) => this.openGate(id, spec, revision, canRevise),
+      openGate: (id, spec, revision) => this.openGate(id, spec, revision),
       waitForAttention: (id) => this.waitForAttention(id),
       runInBrowser: (id, input) => this.runInBrowser(id, input),
       onUsage: async (u) => this.repo.addUsage(visitor, dayKey(Date.now()), u.inputTokens, u.outputTokens),
@@ -187,7 +187,7 @@ export class RunManager {
     }
   }
 
-  private openGate(runId: string, _spec: Spec, revision: number, _canRevise: boolean): Promise<GateDecision> {
+  private openGate(runId: string, _spec: Spec, revision: number): Promise<GateDecision> {
     return new Promise<GateDecision>((resolve) => {
       const entry: GateEntry = { resolve, timer: null };
       this.gates.set(runId, entry);
@@ -267,8 +267,6 @@ export class RunManager {
     }
   }
 }
-
-let singleton: RunManager | null = null;
 
 /** 整个进程只有一个管理器；开发模式热更新后也还是同一个 */
 export function getManager(): RunManager {

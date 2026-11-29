@@ -3,7 +3,7 @@ import { parseAppHtml } from "@/lib/artifacts/html";
 import { SpecSchema, TestPlanSchema } from "@/lib/artifacts/schemas";
 import type { Repo } from "@/lib/db/repo";
 import { downstreamOf } from "@/lib/orchestration/plan";
-import { HttpError, fail } from "@/lib/server/http";
+import { fail } from "@/lib/server/http";
 import type { ArtifactContent, ArtifactKind, Run } from "@/lib/types";
 import type { RunManager } from "./manager";
 
@@ -23,19 +23,23 @@ const LABEL: Record<ArtifactKind, string> = {
   test_report: "验收报告",
 };
 
+function withoutSummary<T extends { summary?: string }>(v: T): Omit<T, "summary"> {
+  const out: Record<string, unknown> = { ...v };
+  delete out.summary;
+  return out as Omit<T, "summary">;
+}
+
 /** 校验用户改过的内容。不合格就拒绝，不会弄坏现有的东西。 */
 export function parseEditedArtifact(kind: string, body: unknown): ArtifactContent[EditableKind] {
   if (kind === "spec") {
     const r = SpecSchema.safeParse(body);
     if (!r.success) fail(400, "VALIDATION_ERROR", "需求的格式不对，没有保存。");
-    const { summary: _s, ...content } = r.data;
-    return content;
+    return withoutSummary(r.data);
   }
   if (kind === "test_plan") {
     const r = TestPlanSchema.safeParse(body);
     if (!r.success) fail(400, "VALIDATION_ERROR", "验收计划的格式不对，没有保存。");
-    const { summary: _s, ...content } = r.data;
-    return content;
+    return withoutSummary(r.data);
   }
   if (kind === "app_source") {
     const html = (body as { html?: unknown } | null)?.html;
