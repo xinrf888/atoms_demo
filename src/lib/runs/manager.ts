@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { runtimeScriptTag } from "@/lib/acceptance/runtime";
-import { assembleDocument } from "@/lib/artifacts/html";
+import { buildPreviewDocument } from "@/lib/artifacts/document";
 import { TestReportSchema } from "@/lib/artifacts/schemas";
 import { getConfig, dayKey } from "@/lib/config";
 import { openDatabase } from "@/lib/db/connection";
@@ -30,11 +29,6 @@ export interface ManagerOptions {
   /** 全站同时占用模型的调用数 */
   maxConcurrentModelCalls: number;
 }
-
-/** 沙箱里应用的基础样式 */
-const BASE_CSS =
-  "*,*::before,*::after{box-sizing:border-box}html,body{margin:0;min-height:100%}" +
-  "body{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.5}";
 
 interface GateEntry {
   resolve(d: GateDecision): void;
@@ -236,7 +230,7 @@ export class RunManager {
       const job: TestJob = {
         runId,
         token,
-        document: assembleDocument(input.app, { runtimeHtml: runtimeScriptTag(project.appData), baseCss: BASE_CSS }),
+        document: buildPreviewDocument(input.app, project.appData),
         checks: input.checks,
       };
       this.jobs.set(runId, { job, resolve, reject });

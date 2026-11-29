@@ -40,6 +40,8 @@ export interface Repo {
   saveArtifactDirect(a: ArtifactInput): Artifact;
   getArtifact(id: string): Artifact | null;
   markStale(projectId: string, kinds: ArtifactKind[]): void;
+  /** 把指定的几份产出物设为现行，同项目里其余现行的一律改为被替代（恢复版本用） */
+  promoteArtifacts(projectId: string, ids: string[]): void;
   currentArtifacts(projectId: string): Partial<Record<ArtifactKind, Artifact>>;
   listArtifacts(projectId: string, kind: ArtifactKind): Artifact[];
 
@@ -367,6 +369,16 @@ export function createRepo(db: DatabaseSync): Repo {
         projectId,
         ...kinds,
       );
+    },
+
+    promoteArtifacts(projectId, ids) {
+      assertWritable(projectId);
+      tx(() => {
+        run("UPDATE artifacts SET status = 'superseded' WHERE project_id = ? AND status = 'current'", projectId);
+        if (ids.length) {
+          run(`UPDATE artifacts SET status = 'current' WHERE project_id = ? AND id IN (${ids.map(() => "?").join(",")})`, projectId, ...ids);
+        }
+      });
     },
 
     currentArtifacts(projectId) {

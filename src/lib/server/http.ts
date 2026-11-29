@@ -34,6 +34,16 @@ export function toErrorResponse(e: unknown): NextResponse {
   return NextResponse.json({ error: { code: "INTERNAL", message: "服务器出了个意外错误，请稍后再试。" } }, { status: 500 });
 }
 
+/** 接口的统一外壳：正常就返回 JSON，出错就返回统一的错误格式。 */
+export async function handle(fn: () => unknown | Promise<unknown>, init?: ResponseInit): Promise<NextResponse> {
+  try {
+    const data = await fn();
+    return NextResponse.json(data ?? { ok: true }, init);
+  } catch (e) {
+    return toErrorResponse(e);
+  }
+}
+
 const CLIENT_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 /**
